@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="theme-color" content="#0f5132"/>
+<title>MMC M-37 Batch</title>
+<!-- Firebase SDKs (v9 compat) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{
+  --green:#1a7a4a;--gl:#e8f5ee;--gm:#2da65f;--gd:#0f5132;
+  --red:#c0392b;--gray:#f0f3f7;--bdr:#dce3e9;--txt:#1e2a35;--mut:#6b7a8d;
+  --nav:60px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html{height:-webkit-fill-available;}
+body{font-family:-apple-system,'Segoe UI',Arial,sans-serif;background:var(--gray);color:var(--txt);
+  min-height:100vh;min-height:-webkit-fill-available;
+  padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom));}
+
+/* PIN DIALOG */
+.pin-dialog{text-align:center;padding:28px 20px 10px;}
+.pin-dialog .pd-icon{font-size:44px;margin-bottom:10px;}
+.pin-dialog h3{font-size:18px;font-weight:700;margin-bottom:4px;}
+.pin-dialog p{font-size:13px;color:var(--mut);margin-bottom:18px;}
+.pin-dialog input{width:100%;max-width:200px;padding:14px;border:1.5px solid var(--bdr);
+  border-radius:12px;font-size:24px;text-align:center;letter-spacing:8px;
+  outline:none;margin-bottom:6px;-webkit-appearance:none;font-weight:700;}
+.pin-dialog input:focus{border-color:var(--gm);}
+.pin-dialog .perr{color:var(--red);font-size:13px;min-height:18px;margin-bottom:14px;}
+.pin-hint{background:var(--gl);border-radius:10px;padding:10px 12px;font-size:12px;
+  color:var(--green);margin:12px 0 4px;text-align:left;}
+
+/* LOADING SPLASH */
+#splash{position:fixed;inset:0;background:linear-gradient(135deg,var(--gd),var(--gm));
+  z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;}
+#splash h2{font-size:22px;font-weight:800;margin:12px 0 4px;}
+#splash p{font-size:14px;opacity:.8;}
+.spinner{width:36px;height:36px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;
+  border-radius:50%;animation:spin .8s linear infinite;margin-top:24px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* HEADER */
+header{position:sticky;top:0;z-index:100;
+  background:linear-gradient(135deg,var(--gd) 0%,var(--gm) 100%);color:#fff;
+  padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));
+  box-shadow:0 2px 10px rgba(0,0,0,.22);}
+.hdr{display:flex;align-items:center;justify-content:space-between;max-width:960px;margin:0 auto;}
+.hdr-badge{display:inline-block;background:rgba(255,255,255,.18);border-radius:6px;
+  padding:3px 8px;font-size:10px;font-weight:700;letter-spacing:.5px;margin-bottom:4px;}
+.hdr h1{font-size:16px;font-weight:700;}
+.hdr p{font-size:11px;opacity:.8;margin-top:2px;}
+.hdr-count{text-align:right;}
+.hdr-num{font-size:26px;font-weight:800;line-height:1;}
+.hdr-lbl{font-size:10px;opacity:.8;}
+
+/* BOTTOM NAV */
+.bot-nav{position:fixed;bottom:0;left:0;right:0;
+  height:calc(var(--nav) + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);
+  background:#fff;border-top:1px solid var(--bdr);
+  display:flex;z-index:200;box-shadow:0 -2px 14px rgba(0,0,0,.08);}
+.ntab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;background:none;border:none;cursor:pointer;color:var(--mut);
+  font-size:11px;font-weight:600;padding:6px 4px;min-height:44px;transition:color .15s;}
+.ni{font-size:22px;line-height:1;}
+.ntab.active{color:var(--green);}
+
+/* TABS */
+.tab{display:none;padding:14px;max-width:960px;margin:0 auto;}
+.tab.active{display:block;}
+
+/* SEARCH */
+.sw{position:relative;margin-bottom:12px;}
+.sw input{width:100%;padding:12px 14px 12px 44px;border:1.5px solid var(--bdr);border-radius:14px;
+  font-size:16px;background:#fff;outline:none;box-shadow:0 1px 4px rgba(0,0,0,.06);-webkit-appearance:none;}
+.sw input:focus{border-color:var(--gm);}
+.si{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--mut);}
+
+/* FILTER ROW */
+.fr{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.fsel{padding:8px 28px 8px 12px;border:1.5px solid var(--bdr);border-radius:20px;
+  font-size:14px;background:#fff;outline:none;flex:1;min-width:110px;
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7a8d' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;}
+
+/* CARDS */
+.clist{display:flex;flex-direction:column;gap:10px;}
+.card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 6px rgba(0,0,0,.07);
+  cursor:pointer;border:2px solid transparent;transition:border-color .15s;}
+.card:active{opacity:.92;}
+.card.expanded{border-color:var(--gm);}
+.ctop{display:flex;align-items:center;gap:12px;}
+.av{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:17px;font-weight:800;color:#fff;flex-shrink:0;}
+.ci{flex:1;min-width:0;}
+.cname{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.csub{font-size:12px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.bspec{display:inline-block;background:var(--gl);color:var(--green);
+  padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;margin-top:4px;}
+.cchev{font-size:16px;color:var(--mut);flex-shrink:0;transition:transform .2s;}
+.card.expanded .cchev{transform:rotate(180deg);}
+.cdetail{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--bdr);}
+.card.expanded .cdetail{display:block;}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+.dlbl{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.3px;}
+.dval{font-size:14px;margin-top:2px;word-break:break-word;}
+.dval:empty::before{content:'—';color:#ccc;}
+.cbtns{display:flex;gap:8px;margin-top:14px;}
+
+/* BUTTONS */
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:11px 18px;border:none;border-radius:12px;font-size:15px;font-weight:700;
+  cursor:pointer;min-height:46px;transition:opacity .15s;-webkit-appearance:none;}
+.btn:active{opacity:.75;}
+.bp{background:var(--green);color:#fff;flex:1;}
+.bo{background:#fff;color:var(--green);border:1.5px solid var(--green);flex:1;}
+.bd{background:var(--red);color:#fff;flex:1;}
+.bsm{padding:7px 12px;font-size:13px;min-height:36px;border-radius:8px;flex:none;}
+.bgh{background:none;border:none;cursor:pointer;font-size:20px;padding:8px;
+  min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;color:var(--mut);}
+
+/* EMPTY */
+.empty{text-align:center;padding:48px 20px;color:var(--mut);}
+.empty-i{font-size:52px;margin-bottom:12px;}
+.empty h3{font-size:16px;color:var(--txt);margin-bottom:6px;}
+
+/* SETUP CARD */
+.setup-card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 1px 8px rgba(0,0,0,.08);margin-bottom:14px;}
+.setup-card h2{font-size:18px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.step{display:flex;gap:12px;margin-bottom:16px;align-items:flex-start;}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;margin-top:1px;}
+.step-body h3{font-size:14px;font-weight:700;margin-bottom:3px;}
+.step-body p{font-size:13px;color:var(--mut);line-height:1.5;}
+.step-body a{color:var(--green);}
+.code-box{background:#1e2a35;color:#7ec8a4;border-radius:10px;padding:12px 14px;
+  font-family:monospace;font-size:12px;line-height:1.7;margin-top:10px;overflow-x:auto;white-space:pre;}
+.alert-box{background:#fff3cd;border:1px solid #ffc107;border-radius:12px;padding:12px 14px;
+  font-size:13px;margin-bottom:14px;display:flex;gap:8px;align-items:flex-start;line-height:1.5;}
+
+/* OVERLAY / SHEET */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;align-items:flex-end;}
+.overlay.active{display:flex;}
+.sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-height:93vh;
+  overflow-y:auto;padding-bottom:max(16px,env(safe-area-inset-bottom));animation:up .22s ease;}
+@keyframes up{from{transform:translateY(40px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.sdrag{width:36px;height:4px;background:#ddd;border-radius:2px;margin:12px auto 0;}
+.shdr{display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px 12px;border-bottom:1px solid var(--bdr);}
+.shdr h2{font-size:17px;font-weight:700;}
+.sbdy{padding:14px 18px;}
+.sftr{padding:0 18px 6px;display:flex;gap:10px;}
+
+/* FORM */
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+.fg label{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;}
+.fg input,.fg select{padding:13px 14px;border:1.5px solid var(--bdr);border-radius:12px;
+  font-size:16px;outline:none;background:#fff;-webkit-appearance:none;appearance:none;width:100%;}
+.fg input:focus,.fg select:focus{border-color:var(--gm);box-shadow:0 0 0 3px rgba(45,166,95,.1);}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+/* ADMIN */
+.lock-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:48px 24px;text-align:center;min-height:55vh;}
+.lock-i{font-size:60px;margin-bottom:16px;}
+.lock-screen h2{font-size:20px;font-weight:700;margin-bottom:6px;}
+.lock-screen p{color:var(--mut);font-size:14px;margin-bottom:22px;}
+.pin-in{width:100%;max-width:240px;padding:14px 18px;border:1.5px solid var(--bdr);
+  border-radius:14px;font-size:20px;text-align:center;letter-spacing:4px;
+  outline:none;margin-bottom:12px;-webkit-appearance:none;}
+.pin-in:focus{border-color:var(--gm);}
+.pin-err{color:var(--red);font-size:13px;min-height:18px;margin-bottom:10px;}
+.atb{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.asrch{flex:1;min-width:140px;padding:10px 14px;border:1.5px solid var(--bdr);
+  border-radius:12px;font-size:16px;outline:none;background:#fff;}
+.asrch:focus{border-color:var(--gm);}
+.aacts{display:flex;gap:6px;flex-wrap:wrap;}
+
+/* ADMIN MOBILE CARD */
+.acard{background:#fff;border-radius:14px;padding:13px;box-shadow:0 1px 5px rgba(0,0,0,.07);
+  margin-bottom:9px;display:flex;align-items:center;gap:11px;}
+.ainfo{flex:1;min-width:0;}
+.aname{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.asub{font-size:12px;color:var(--mut);margin-top:2px;}
+.abtns{display:flex;gap:6px;flex-shrink:0;}
+
+/* ADMIN TABLE */
+.twrap{overflow-x:auto;}
+.tbl{width:100%;border-collapse:collapse;background:#fff;font-size:13px;border-radius:12px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.07);}
+.tbl thead{background:var(--green);color:#fff;}
+.tbl th{padding:11px 10px;text-align:left;font-weight:700;white-space:nowrap;cursor:pointer;}
+.tbl th:hover{background:rgba(255,255,255,.12);}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--bdr);vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tr:hover td{background:var(--gl);}
+.si{font-size:10px;margin-left:3px;opacity:.7;}
+
+/* CONFIRM SHEET */
+.cfmbdy{text-align:center;padding:20px 0 8px;}
+.cfmbdy .ci{font-size:48px;margin-bottom:10px;}
+.cfmbdy h3{font-size:17px;font-weight:700;margin-bottom:6px;}
+.cfmbdy p{color:var(--mut);font-size:14px;margin-bottom:20px;}
+
+/* PROFILE HERO */
+.hero{background:linear-gradient(135deg,var(--gd),var(--gm));border-radius:18px;padding:22px;
+  color:#fff;margin-bottom:16px;text-align:center;}
+.hero-i{margin-bottom:12px;display:flex;justify-content:center;}
+.hero h2{font-size:18px;font-weight:700;}
+.hero p{font-size:13px;opacity:.85;margin-top:4px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 14px);
+  left:50%;transform:translateX(-50%);background:#1e2a35;color:#fff;
+  padding:10px 20px;border-radius:22px;font-size:14px;font-weight:600;
+  z-index:500;opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap;}
+.toast.show{opacity:1;}
+
+/* SECTION LABEL */
+.slbl{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;
+  letter-spacing:.5px;margin:14px 0 8px;}
+
+/* DESKTOP RESPONSIVE */
+@media(min-width:600px){
+  .overlay{align-items:center;}
+  .sheet{max-width:540px;margin:auto;border-radius:18px;max-height:88vh;}
+  .clist{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+}
+@media(min-width:900px){
+  .tab{padding:20px 24px;}
+  .clist{grid-template-columns:repeat(3,1fr);}
+}
+@media(min-width:760px){.amob{display:none;}.adesk{display:block;}}
+@media(max-width:759px){.amob{display:block;}.adesk{display:none;}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<!-- SPLASH -->
+<div id="splash">
+  <div style="font-size:56px">🏥</div>
+  <h2>MMC M-37 Batch</h2>
+  <p>Connecting to database…</p>
+  <div class="spinner"></div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="hdr">
+    <div>
+      <div class="hdr-badge">Mymensingh Medical College</div>
+      <h1>M-37 Batch Directory</h1>
+      <p>Live shared database &bull; All members</p>
+    </div>
+    <div class="hdr-count">
+      <div class="hdr-num" id="hdrCount">—</div>
+      <div class="hdr-lbl">Members</div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ TAB: MY PROFILE ════════════════════════════════ -->
+<div class="tab active" id="tab-profile">
+
+  <!-- Setup guide (shown when Firebase not configured) -->
+  <div id="setupGuide" style="display:none">
+    <div class="alert-box">⚙️ <div><strong>Firebase setup needed.</strong> Follow the steps below to connect the live database. Once done, replace the config in this file and re-open it.</div></div>
+
+    <div class="setup-card">
+      <h2>🔥 Firebase Setup Guide</h2>
+
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Create a Firebase project</h3>
+          <p>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → click <strong>Add project</strong> → name it <em>MMC-M37-Batch</em> → Continue (disable Analytics is fine) → Create project.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>Create Firestore Database</h3>
+          <p>In your project sidebar → <strong>Build → Firestore Database → Create database</strong> → choose <strong>Start in test mode</strong> → select a region (e.g. asia-south1) → Enable.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>Register a Web App &amp; copy config</h3>
+          <p>In Project Overview → click the <strong>&lt;/&gt; Web</strong> icon → name it <em>M37-App</em> → Register. Copy the <code>firebaseConfig</code> object shown.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h3>Paste config into this file</h3>
+          <p>Open <strong>MMC_M37_App.html</strong> in a text editor (TextEdit / VS Code). Find the section labelled <em>PASTE YOUR FIREBASE CONFIG</em> and replace the placeholder values with your copied config.</p>
+          <div class="code-box">const firebaseConfig = {
+  apiKey:            "AIza...",
+  authDomain:        "your-project.firebaseapp.com",
+  projectId:         "your-project",
+  storageBucket:     "your-project.appspot.com",
+  messagingSenderId: "1234567890",
+  appId:             "1:123:web:abc"
+};</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h3>Host on Netlify (free — 30 seconds)</h3>
+          <p>Go to <a href="https://app.netlify.com/drop" target="_blank">app.netlify.com/drop</a> → drag and drop <strong>MMC_M37_App.html</strong> onto the page → you get a free URL like <em>https://quirky-name-123.netlify.app</em>. Share that URL with your batch!</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">6</div>
+        <div class="step-body">
+          <h3>Set Firestore security rules</h3>
+          <p>In Firebase Console → Firestore → <strong>Rules</strong> tab → paste:</p>
+          <div class="code-box">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /students/{id} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}</div>
+          <p style="margin-top:6px;">Then click <strong>Publish</strong>. (Test mode rules expire in 30 days — this makes them permanent.)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Normal profile search -->
+  <div id="profileMain">
+    <div class="hero">
+      <div class="hero-i">
+        <img src="https://upload.wikimedia.org/wikipedia/en/c/c7/Official_Monogram_Of_MMC.jpg"
+          alt="MMC Logo" width="100" height="100"
+          style="border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,0.4);box-shadow:0 4px 16px rgba(0,0,0,0.25);"/>
+      </div>
+      <h2>Find Your Profile</h2>
+      <p>Search your name to view &amp; update your information</p>
+    </div>
+    <div class="sw">
+      <span class="si">🔍</span>
+      <input type="search" id="profileSearch" placeholder="Type your name…" oninput="searchProfile()" autocomplete="off" autocorrect="off" spellcheck="false"/>
+    </div>
+    <div id="profileResults"></div>
+  </div>
+</div>
+
+<!-- ═══ TAB: DIRECTORY ════════════════════════════════ -->
+<div class="tab" id="tab-directory">
+  <div class="sw">
+    <span class="si">🔍</span>
+    <input type="search" id="dirSearch" placeholder="Search name, workplace, city…" oninput="renderDir()" autocorrect="off"/>
+  </div>
+  <div class="fr">
+    <select class="fsel" id="dirSpec" onchange="renderDir()"><option value="">All Specialties</option></select>
+    <select class="fsel" id="dirDeg"  onchange="renderDir()"><option value="">All Degrees</option></select>
+  </div>
+  <div class="clist" id="dirList"></div>
+</div>
+
+<!-- ═══ TAB: ADMIN ════════════════════════════════════ -->
+<div class="tab" id="tab-admin">
+
+  <div id="adminPanel">
+    <div class="atb">
+      <input class="asrch" type="search" id="adminSearch" placeholder="Search…" oninput="renderAdmin()" autocorrect="off"/>
+      <div class="aacts">
+        <button class="btn bp bsm" onclick="openAdd()">＋ Add</button>
+        <button class="btn bo bsm" onclick="exportCSV()">Export CSV</button>
+        <label class="btn bo bsm" style="cursor:pointer">
+          Import CSV <input type="file" accept=".csv" style="display:none" onchange="importCSV(event)"/>
+        </label>
+      </div>
+    </div>
+    <div class="fr">
+      <select class="fsel" id="adSpec" onchange="renderAdmin()"><option value="">All Specialties</option></select>
+      <select class="fsel" id="adDeg"  onchange="renderAdmin()"><option value="">All Degrees</option></select>
+    </div>
+
+    <!-- Mobile view -->
+    <div class="amob" id="adminCards"></div>
+
+    <!-- Desktop table -->
+    <div class="adesk twrap">
+      <table class="tbl">
+        <thead><tr>
+          <th onclick="sortBy('name')">Name<span class="si" id="si-name"></span></th>
+          <th onclick="sortBy('specialty')">Specialty<span class="si" id="si-specialty"></span></th>
+          <th onclick="sortBy('pgDegree')">PG Degree<span class="si" id="si-pgDegree"></span></th>
+          <th>Mobile</th><th>Email</th>
+          <th>Residence</th><th>Workplace</th><th>Position</th>
+          <th>Actions</th>
+        </tr></thead>
+        <tbody id="adminTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bot-nav">
+  <button class="ntab active" id="nav-profile"   onclick="switchTab('profile')">
+    <span class="ni">👤</span><span>My Profile</span>
+  </button>
+  <button class="ntab" id="nav-directory" onclick="switchTab('directory')">
+    <span class="ni">👥</span><span>Directory</span>
+  </button>
+  <button class="ntab" id="nav-admin"    onclick="switchTab('admin')">
+    <span class="ni">⚙️</span><span>Admin</span>
+  </button>
+</nav>
+
+<!-- EDIT SHEET -->
+<div class="overlay" id="editOverlay">
+  <div class="sheet">
+    <div class="sdrag"></div>
+    <div class="shdr">
+      <h2 id="editTitle">Edit My Info</h2>
+      <button class="bgh" onclick="closeOv('editOverlay')">✕</button>
+    </div>
+    <div class="sbdy">
+      <form id="editForm" onsubmit="saveStudent(event)">
+        <input type="hidden" id="editId"/>
+        <div class="fg"><label>Full Name</label>
+          <input type="text" id="f_name" placeholder="Dr. Full Name" required autocomplete="name"/></div>
+        <div class="frow">
+          <div class="fg"><label>Date of Birth</label><input type="date" id="f_dob"/></div>
+          <div class="fg"><label>Mobile</label><input type="tel" id="f_mobile" placeholder="+880-17XX-XXXXXX"/></div>
+        </div>
+        <div class="fg"><label>Email</label><input type="email" id="f_email" placeholder="email@example.com" autocomplete="email"/></div>
+        <div class="frow">
+          <div class="fg"><label>Specialty</label><input type="text" id="f_specialty" list="specL" placeholder="e.g. Medicine"/></div>
+          <div class="fg"><label>PG Degree</label><input type="text" id="f_pgDegree" list="degL" placeholder="e.g. FCPS"/></div>
+        </div>
+        <div class="fg"><label>Current Residence</label><input type="text" id="f_residence" placeholder="City / District"/></div>
+        <div class="fg"><label>Current Workplace</label><input type="text" id="f_workplace" placeholder="Hospital / Institution"/></div>
+        <div class="fg"><label>Position / Designation</label><input type="text" id="f_position" list="posL" placeholder="e.g. Medical Officer"/></div>
+        <div class="pin-hint">🔒 <strong>Set a PIN</strong> to protect your record from being edited by others. Leave blank to keep existing PIN.</div>
+        <div class="fg"><label>Set / Change PIN (4 digits)</label>
+          <input type="number" id="f_pin" placeholder="e.g. 1234" maxlength="4"
+            oninput="if(this.value.length>4)this.value=this.value.slice(0,4)"/>
+        </div>
+      </form>
+    </div>
+    <div class="sftr">
+      <button class="btn bo" onclick="closeOv('editOverlay')">Cancel</button>
+      <button class="btn bp" onclick="document.getElementById('editForm').requestSubmit()">✓ Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SHEET -->
+<div class="overlay" id="addOverlay">
+  <div class="sheet">
+    <div class="sdrag"></div>
+    <div class="shdr">
+      <h2>Add Student</h2>
+      <button class="bgh" onclick="closeOv('addOverlay')">✕</button>
+    </div>
+    <div class="sbdy">
+      <form id="addForm" onsubmit="addStudent(event)">
+        <div class="fg"><label>Full Name</label><input type="text" id="a_name" required placeholder="Dr. Full Name"/></div>
+        <div class="frow">
+          <div class="fg"><label>Date of Birth</label><input type="date" id="a_dob"/></div>
+          <div class="fg"><label>Mobile</label><input type="tel" id="a_mobile" placeholder="+880-17XX-XXXXXX"/></div>
+        </div>
+        <div class="fg"><label>Email</label><input type="email" id="a_email"/></div>
+        <div class="frow">
+          <div class="fg"><label>Specialty</label><input type="text" id="a_specialty" list="specL"/></div>
+          <div class="fg"><label>PG Degree</label><input type="text" id="a_pgDegree" list="degL"/></div>
+        </div>
+        <div class="fg"><label>Residence</label><input type="text" id="a_residence"/></div>
+        <div class="fg"><label>Workplace</label><input type="text" id="a_workplace"/></div>
+        <div class="fg"><label>Position</label><input type="text" id="a_position" list="posL"/></div>
+      </form>
+    </div>
+    <div class="sftr">
+      <button class="btn bo" onclick="closeOv('addOverlay')">Cancel</button>
+      <button class="btn bp" onclick="document.getElementById('addForm').requestSubmit()">Add Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- PIN VERIFY OVERLAY -->
+<div class="overlay" id="pinOverlay">
+  <div class="sheet" style="max-width:380px">
+    <div class="sdrag"></div>
+    <div class="sbdy">
+      <div class="pin-dialog">
+        <div class="pd-icon">🔐</div>
+        <h3>Enter Your PIN</h3>
+        <p>This record is protected. Enter your 4-digit PIN to edit it.</p>
+        <input type="number" id="pinInput" placeholder="••••" maxlength="4"
+          oninput="if(this.value.length>4)this.value=this.value.slice(0,4)"
+          onkeydown="if(event.key==='Enter')verifyPin()"/>
+        <div class="perr" id="pinErr"></div>
+        <div style="display:flex;gap:10px;margin-top:4px;">
+          <button class="btn bo" onclick="closeOv('pinOverlay')">Cancel</button>
+          <button class="btn bp" onclick="verifyPin()">Unlock →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM -->
+<div class="overlay" id="delOverlay">
+  <div class="sheet" style="max-width:400px">
+    <div class="sdrag"></div>
+    <div class="sbdy">
+      <div class="cfmbdy">
+        <div class="ci">🗑️</div>
+        <h3>Delete Student?</h3>
+        <p id="delMsg">This record will be permanently removed.</p>
+        <div style="display:flex;gap:10px;">
+          <button class="btn bo" onclick="closeOv('delOverlay')">Cancel</button>
+          <button class="btn bd" onclick="confirmDelete()">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SELF-REGISTER SHEET -->
+<div class="overlay" id="regOverlay">
+  <div class="sheet">
+    <div class="sdrag"></div>
+    <div class="shdr">
+      <h2>Add My Profile</h2>
+      <button class="bgh" onclick="closeOv('regOverlay')">✕</button>
+    </div>
+    <div class="sbdy">
+      <div class="alert-box" style="margin-bottom:14px;">📝 <div>Fill in your details below. Your classmates will be able to see this in the directory.</div></div>
+      <form id="regForm" onsubmit="registerSelf(event)">
+        <div class="fg"><label>Full Name</label><input type="text" id="r_name" required placeholder="Dr. Full Name" autocomplete="name"/></div>
+        <div class="frow">
+          <div class="fg"><label>Date of Birth</label><input type="date" id="r_dob"/></div>
+          <div class="fg"><label>Mobile</label><input type="tel" id="r_mobile" placeholder="+880-17XX-XXXXXX"/></div>
+        </div>
+        <div class="fg"><label>Email</label><input type="email" id="r_email" autocomplete="email"/></div>
+        <div class="frow">
+          <div class="fg"><label>Specialty</label><input type="text" id="r_specialty" list="specL"/></div>
+          <div class="fg"><label>PG Degree</label><input type="text" id="r_pgDegree" list="degL"/></div>
+        </div>
+        <div class="fg"><label>Current Residence</label><input type="text" id="r_residence"/></div>
+        <div class="fg"><label>Current Workplace</label><input type="text" id="r_workplace"/></div>
+        <div class="fg"><label>Position</label><input type="text" id="r_position" list="posL"/></div>
+      </form>
+    </div>
+    <div class="sftr">
+      <button class="btn bo" onclick="closeOv('regOverlay')">Cancel</button>
+      <button class="btn bp" onclick="document.getElementById('regForm').requestSubmit()">Save My Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- DATALISTS -->
+<datalist id="specL">
+  <option value="Medicine"/><option value="Surgery"/><option value="Gynaecology &amp; Obstetrics"/>
+  <option value="Paediatrics"/><option value="Cardiology"/><option value="Neurology"/>
+  <option value="Orthopaedics"/><option value="Psychiatry"/><option value="Dermatology"/>
+  <option value="Radiology"/><option value="Pathology"/><option value="ENT"/>
+  <option value="Ophthalmology"/><option value="Anaesthesiology"/><option value="Urology"/>
+  <option value="Gastroenterology"/><option value="Nephrology"/><option value="Oncology"/>
+  <option value="Emergency Medicine"/><option value="Community Medicine"/>
+</datalist>
+<datalist id="degL">
+  <option value="FCPS"/><option value="MD"/><option value="MS"/><option value="MRCP"/>
+  <option value="MRCS"/><option value="MRCOG"/><option value="DCH"/><option value="DGO"/>
+  <option value="Pursuing FCPS"/><option value="Pursuing MD"/><option value="None"/>
+</datalist>
+<datalist id="posL">
+  <option value="Medical Officer"/><option value="Resident Medical Officer"/>
+  <option value="Junior Consultant"/><option value="Consultant"/>
+  <option value="Assistant Professor"/><option value="Associate Professor"/>
+  <option value="Professor"/><option value="Registrar"/><option value="House Officer"/>
+  <option value="Private Practice"/>
+</datalist>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  PASTE YOUR FIREBASE CONFIG HERE
+//  (replace all "YOUR_..." placeholder values)
+// ════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey:            "AIzaSyAMqlddTQy-O3ZmjhHRWBfAeOvlK-m-d-4",
+  authDomain:        "mmc-m37-batch.firebaseapp.com",
+  databaseURL:       "https://mmc-m37-batch-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "mmc-m37-batch",
+  storageBucket:     "mmc-m37-batch.firebasestorage.app",
+  messagingSenderId: "452509927943",
+  appId:             "1:452509927943:web:c6a2b5b0ba850e7c6b78a2"
+};
+// ════════════════════════════════════════════════════
+
+const COLLECTION = 'students';
+
+let db, students = [], isAdmin = true;
+let pendingEditId = null;
+
+// ── PIN VERIFICATION ─────────────────────────────────────────
+function verifyPin() {
+  const entered = document.getElementById('pinInput').value;
+  const s = students.find(x => x.id === pendingEditId);
+  if (!s) return;
+  if (String(s.pin) === String(entered)) {
+    closeOv('pinOverlay');
+    document.getElementById('pinInput').value = '';
+    launchEdit(pendingEditId);
+  } else {
+    document.getElementById('pinErr').textContent = 'Wrong PIN. Try again.';
+    document.getElementById('pinInput').value = '';
+    setTimeout(() => document.getElementById('pinErr').textContent = '', 2000);
+  }
+}
+
+initFirebase();
+
+let sortKey = 'name', sortAsc = true;
+let deleteTarget = null, expandedId = null;
+
+function initFirebase() {
+  const configured = !firebaseConfig.apiKey.includes('YOUR_');
+
+  // ── FIREBASE INIT ──────────────────────────────────────────
+  if (configured) {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+
+    // Real-time listener — updates students[] on every change
+    db.ref(COLLECTION).on('value', snap => {
+      students = [];
+      snap.forEach(child => {
+        students.push({ id: child.key, ...child.val() });
+      });
+      document.getElementById('splash').style.display = 'none';
+      updateAll();
+    }, err => {
+      document.getElementById('splash').innerHTML =
+        `<div style="font-size:48px">⚠️</div><h2 style="margin:12px 0 6px">Connection Error</h2><p>${err.message}</p>`;
+    });
+  } else {
+    document.getElementById('splash').style.display = 'none';
+    document.getElementById('setupGuide').style.display = 'block';
+    document.getElementById('profileMain').style.display = 'none';
+  }
+}
+
+// ── DATABASE MUTATIONS ───────────────────────────────────────
+async function fsAdd(data)        { await db.ref(COLLECTION).push(data); }
+async function fsUpdate(id, data) { await db.ref(COLLECTION).child(id).update(data); }
+async function fsDelete(id)       { await db.ref(COLLECTION).child(id).remove(); }
+
+// ── HELPERS ──────────────────────────────────────────────────
+const COLORS = ['#1a7a4a','#2980b9','#8e44ad','#c0392b','#d35400','#16a085','#2c3e50','#795548'];
+function avColor(name) {
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) & 0xfffff;
+  return COLORS[h % COLORS.length];
+}
+function initials(name) {
+  const parts = name.trim().split(/\s+/).filter(p => !/^dr\.?$/i.test(p));
+  return (parts[0]?.[0] || '') + (parts[1]?.[0] || '').toUpperCase() || '?';
+}
+function esc(v) { return (v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtD(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  return `${+day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]} ${y}`;
+}
+function count() { return students.length; }
+function updateAll() {
+  document.getElementById('hdrCount').textContent = count();
+  const active = document.querySelector('.tab.active')?.id;
+  if (active === 'tab-profile')   searchProfile();
+  if (active === 'tab-directory') renderDir();
+  if (active === 'tab-admin' && isAdmin) renderAdmin();
+}
+
+function showToast(msg, ms=2400) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// ── TABS ─────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.ntab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'directory') renderDir();
+  if (name === 'admin') renderAdmin();
+}
+
+// ── MY PROFILE ───────────────────────────────────────────────
+function searchProfile() {
+  const q = document.getElementById('profileSearch').value.trim().toLowerCase();
+  const el = document.getElementById('profileResults');
+  if (q.length < 2) { el.innerHTML = ''; return; }
+
+  const hits = students.filter(s => (s.name||'').toLowerCase().includes(q));
+  if (!hits.length) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-i">🔍</div>
+        <h3>Not found</h3>
+        <p>You may not be in the database yet.</p>
+        <button class="btn bp" style="margin-top:16px;max-width:240px" onclick="openRegister('${q}')">
+          ＋ Add My Profile
+        </button>
+      </div>`;
+    return;
+  }
+  el.innerHTML = `<div class="slbl">${hits.length} result${hits.length>1?'s':''}</div>
+    <div class="clist">${hits.map(profileCard).join('')}</div>`;
+}
+
+function profileCard(s) {
+  const col = avColor(s.name||'?'), ini = initials(s.name||'?');
+  return `
+  <div class="card" id="pc-${s.id}" onclick="togglePCard('${s.id}')">
+    <div class="ctop">
+      <div class="av" style="background:${col}">${ini}</div>
+      <div class="ci">
+        <div class="cname">${esc(s.name)}</div>
+        <div class="csub">${esc(s.position||s.workplace||'Tap to expand')}</div>
+        ${s.specialty ? `<span class="bspec">${esc(s.specialty)}</span>` : ''}
+      </div>
+      <span class="cchev">⌄</span>
+    </div>
+    <div class="cdetail">
+      <div class="dgrid">
+        <div><div class="dlbl">Date of Birth</div><div class="dval">${fmtD(s.dob)}</div></div>
+        <div><div class="dlbl">Mobile</div><div class="dval">${esc(s.mobile)}</div></div>
+        <div><div class="dlbl">Email</div><div class="dval">${esc(s.email)}</div></div>
+        <div><div class="dlbl">PG Degree</div><div class="dval">${esc(s.pgDegree)}</div></div>
+        <div><div class="dlbl">Workplace</div><div class="dval">${esc(s.workplace)}</div></div>
+        <div><div class="dlbl">Position</div><div class="dval">${esc(s.position)}</div></div>
+        <div style="grid-column:1/-1"><div class="dlbl">Residence</div><div class="dval">${esc(s.residence)}</div></div>
+      </div>
+      <div class="cbtns">
+        <button class="btn bp" onclick="event.stopPropagation();openSelfEdit('${s.id}')">✏️ Edit My Info</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function togglePCard(id) {
+  document.getElementById('pc-' + id)?.classList.toggle('expanded');
+}
+
+// ── DIRECTORY ────────────────────────────────────────────────
+function renderDir() {
+  const q   = (document.getElementById('dirSearch').value||'').toLowerCase();
+  const fSp = document.getElementById('dirSpec').value;
+  const fDg = document.getElementById('dirDeg').value;
+
+  let data = students.filter(s => s.name?.trim()).filter(s => {
+    const hit = !q || [s.name,s.email,s.workplace,s.specialty,s.residence,s.position]
+      .some(v => (v||'').toLowerCase().includes(q));
+    return hit && (!fSp||s.specialty===fSp) && (!fDg||s.pgDegree===fDg);
+  }).sort((a,b) => (a.name||'').localeCompare(b.name||''));
+
+  populateFilters('dirSpec','dirDeg');
+
+  const el = document.getElementById('dirList');
+  if (!data.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-i">👥</div><h3>No students found</h3><p>Try adjusting the search.</p></div>`;
+    return;
+  }
+  el.innerHTML = data.map(dirCard).join('');
+}
+
+function dirCard(s) {
+  const col = avColor(s.name||'?'), ini = initials(s.name||'?');
+  const isExp = expandedId === s.id;
+  return `
+  <div class="card${isExp?' expanded':''}" onclick="toggleDirCard('${s.id}')">
+    <div class="ctop">
+      <div class="av" style="background:${col}">${ini}</div>
+      <div class="ci">
+        <div class="cname">${esc(s.name)}</div>
+        <div class="csub">${esc(s.workplace||s.position||'')}</div>
+        ${s.specialty ? `<span class="bspec">${esc(s.specialty)}</span>` : ''}
+      </div>
+      <span class="cchev">⌄</span>
+    </div>
+    <div class="cdetail">
+      <div class="dgrid">
+        <div><div class="dlbl">PG Degree</div><div class="dval">${esc(s.pgDegree)}</div></div>
+        <div><div class="dlbl">Position</div><div class="dval">${esc(s.position)}</div></div>
+        <div><div class="dlbl">Workplace</div><div class="dval">${esc(s.workplace)}</div></div>
+        <div><div class="dlbl">Residence</div><div class="dval">${esc(s.residence)}</div></div>
+        ${s.mobile ? `<div><div class="dlbl">Mobile</div><div class="dval"><a href="tel:${esc(s.mobile)}" onclick="event.stopPropagation()" style="color:var(--green)">${esc(s.mobile)}</a></div></div>` : ''}
+        ${s.email  ? `<div style="grid-column:1/-1"><div class="dlbl">Email</div><div class="dval"><a href="mailto:${esc(s.email)}" onclick="event.stopPropagation()" style="color:var(--green)">${esc(s.email)}</a></div></div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleDirCard(id) {
+  expandedId = expandedId === id ? null : id;
+  renderDir();
+}
+
+// ── ADMIN ─────────────────────────────────────────────────────
+function tryLogin() {
+  const v = document.getElementById('pinInput').value;
+  if (v === ADMIN_PASS) {
+    isAdmin = true;
+    document.getElementById('lockScreen').style.display  = 'none';
+    document.getElementById('adminPanel').style.display  = 'block';
+    document.getElementById('adminIcon').textContent = '⚙️';
+    renderAdmin();
+  } else {
+    document.getElementById('pinErr').textContent = 'Wrong password. Try again.';
+    document.getElementById('pinInput').value = '';
+    setTimeout(() => document.getElementById('pinErr').textContent = '', 2500);
+  }
+}
+
+function adminLogout() {
+  isAdmin = false;
+  document.getElementById('lockScreen').style.display  = 'flex';
+  document.getElementById('adminPanel').style.display  = 'none';
+  document.getElementById('pinInput').value = '';
+  document.getElementById('adminIcon').textContent = '🔒';
+}
+
+function renderAdmin() {
+  if (!isAdmin) return;
+  const q   = (document.getElementById('adminSearch').value||'').toLowerCase();
+  const fSp = document.getElementById('adSpec').value;
+  const fDg = document.getElementById('adDeg').value;
+
+  let data = [...students].filter(s => {
+    const hit = !q || [s.name,s.email,s.workplace,s.specialty,s.residence]
+      .some(v => (v||'').toLowerCase().includes(q));
+    return hit && (!fSp||s.specialty===fSp) && (!fDg||s.pgDegree===fDg);
+  }).sort((a,b) => {
+    let va = a[sortKey]||'', vb = b[sortKey]||'';
+    return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+
+  populateFilters('adSpec','adDeg');
+  updateSortIcons();
+
+  document.getElementById('adminCards').innerHTML = data.map((s,i) => `
+    <div class="acard">
+      <div class="av" style="background:${s.name?avColor(s.name):'#aaa'};width:40px;height:40px;font-size:14px">
+        ${s.name?initials(s.name):'?'}
+      </div>
+      <div class="ainfo">
+        <div class="aname">${esc(s.name)||'<em style="color:#bbb">No name</em>'}</div>
+        <div class="asub">${esc(s.specialty||'')}${s.specialty&&s.position?' · ':''}${esc(s.position||'')}</div>
+      </div>
+      <div class="abtns">
+        <button class="btn bo bsm" onclick="openAdminEdit('${s.id}')">Edit</button>
+        <button class="btn bd bsm" onclick="openDelete('${s.id}')">Del</button>
+      </div>
+    </div>`).join('') ||
+    `<div class="empty"><div class="empty-i">🔍</div><h3>No results</h3></div>`;
+
+  document.getElementById('adminTbody').innerHTML = data.map(s => `
+    <tr>
+      <td><strong>${esc(s.name)||'<em style="color:#bbb">—</em>'}</strong></td>
+      <td>${s.specialty?`<span class="bspec">${esc(s.specialty)}</span>`:''}</td>
+      <td>${esc(s.pgDegree)}</td>
+      <td>${esc(s.mobile)}</td>
+      <td><a href="mailto:${esc(s.email)}" style="color:var(--green)">${esc(s.email)}</a></td>
+      <td>${esc(s.residence)}</td>
+      <td>${esc(s.workplace)}</td>
+      <td>${esc(s.position)}</td>
+      <td>
+        <div style="display:flex;gap:5px">
+          <button class="btn bo bsm" onclick="openAdminEdit('${s.id}')">Edit</button>
+          <button class="btn bd bsm" onclick="openDelete('${s.id}')">Del</button>
+        </div>
+      </td>
+    </tr>`).join('') ||
+    `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--mut)">No results</td></tr>`;
+}
+
+// ── SELF EDIT ─────────────────────────────────────────────────
+function openSelfEdit(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  if (s.pin) {
+    pendingEditId = id;
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinErr').textContent = '';
+    openOv('pinOverlay');
+  } else {
+    launchEdit(id);
+  }
+}
+
+function launchEdit(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('editTitle').textContent = '✏️ Edit My Info';
+  document.getElementById('editId').value = id;
+  document.getElementById('f_pin').value = '';
+  fillEdit(s);
+  openOv('editOverlay');
+}
+
+function openAdminEdit(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('editTitle').textContent = 'Edit Student';
+  document.getElementById('editId').value = id;
+  fillEdit(s);
+  openOv('editOverlay');
+}
+
+function fillEdit(s) {
+  ['name','dob','mobile','email','specialty','pgDegree','residence','workplace','position']
+    .forEach(k => { document.getElementById('f_'+k).value = s[k]||''; });
+}
+
+async function saveStudent(e) {
+  e.preventDefault();
+  const id = document.getElementById('editId').value;
+  const data = collect('f_');
+  const newPin = document.getElementById('f_pin').value.trim();
+  if (newPin) data.pin = newPin;
+  try {
+    await fsUpdate(id, data);
+    closeOv('editOverlay');
+    showToast('✓ Saved successfully');
+  } catch(err) { showToast('⚠️ ' + err.message); }
+}
+
+// ── SELF REGISTER ────────────────────────────────────────────
+function openRegister(prefill='') {
+  document.getElementById('regForm').reset();
+  document.getElementById('r_name').value = prefill
+    .split(' ').map(w => w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+  closeOv('editOverlay');
+  openOv('regOverlay');
+}
+
+async function registerSelf(e) {
+  e.preventDefault();
+  const data = collect('r_');
+  try {
+    await fsAdd(data);
+    closeOv('regOverlay');
+    showToast('✓ Profile created! Search your name to find it.');
+    document.getElementById('profileSearch').value = '';
+    document.getElementById('profileResults').innerHTML = '';
+  } catch(err) { showToast('⚠️ ' + err.message); }
+}
+
+// ── ADD (admin) ───────────────────────────────────────────────
+function openAdd() {
+  document.getElementById('addForm').reset();
+  openOv('addOverlay');
+}
+
+async function addStudent(e) {
+  e.preventDefault();
+  const data = collect('a_');
+  try {
+    await fsAdd(data);
+    closeOv('addOverlay');
+    showToast('✓ Student added');
+  } catch(err) { showToast('⚠️ ' + err.message); }
+}
+
+// ── DELETE ────────────────────────────────────────────────────
+function openDelete(id) {
+  const s = students.find(x => x.id === id);
+  deleteTarget = id;
+  document.getElementById('delMsg').textContent =
+    `"${s?.name||'This student'}" will be permanently removed.`;
+  openOv('delOverlay');
+}
+
+async function confirmDelete() {
+  try {
+    await fsDelete(deleteTarget);
+    closeOv('delOverlay');
+    showToast('Student removed');
+  } catch(err) { showToast('⚠️ ' + err.message); }
+}
+
+// ── SORT ─────────────────────────────────────────────────────
+function sortBy(k) {
+  sortAsc = sortKey === k ? !sortAsc : true;
+  sortKey = k;
+  renderAdmin();
+}
+function updateSortIcons() {
+  ['name','specialty','pgDegree'].forEach(k => {
+    const el = document.getElementById('si-' + k);
+    if (el) el.textContent = sortKey===k ? (sortAsc?' ▲':' ▼') : '';
+  });
+}
+
+// ── FILTERS ──────────────────────────────────────────────────
+function populateFilters(sId, dId) {
+  const specs = [...new Set(students.map(s=>s.specialty).filter(Boolean))].sort();
+  const degs  = [...new Set(students.map(s=>s.pgDegree).filter(Boolean))].sort();
+  const se = document.getElementById(sId), de = document.getElementById(dId);
+  const sv = se.value, dv = de.value;
+  se.innerHTML = '<option value="">All Specialties</option>' + specs.map(v=>`<option${sv===v?' selected':''}>${esc(v)}</option>`).join('');
+  de.innerHTML = '<option value="">All Degrees</option>'    + degs.map(v=>`<option${dv===v?' selected':''}>${esc(v)}</option>`).join('');
+}
+
+// ── FORM COLLECT ──────────────────────────────────────────────
+function collect(prefix) {
+  const f = id => document.getElementById(prefix+id)?.value.trim()||'';
+  return { name:f('name'), dob:f('dob'), mobile:f('mobile'), email:f('email'),
+    specialty:f('specialty'), pgDegree:f('pgDegree'), residence:f('residence'),
+    workplace:f('workplace'), position:f('position') };
+}
+
+// ── OVERLAYS ─────────────────────────────────────────────────
+function openOv(id)  { document.getElementById(id).classList.add('active'); }
+function closeOv(id) { document.getElementById(id).classList.remove('active'); }
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if(e.target===o) o.classList.remove('active'); });
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') document.querySelectorAll('.overlay.active')
+    .forEach(o => o.classList.remove('active'));
+});
+
+// ── CSV EXPORT ────────────────────────────────────────────────
+function exportCSV() {
+  const cols = ['Name','Date_of_Birth','Mobile','Email','Specialty','PG_Degree','Residence','Workplace','Position'];
+  const rows = students.map(s =>
+    [s.name,s.dob,s.mobile,s.email,s.specialty,s.pgDegree,s.residence,s.workplace,s.position]
+      .map(v => `"${(v||'').replace(/"/g,'""')}"`)
+      .join(',')
+  );
+  const csv = [cols.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download = 'MMC_M37_Batch.csv';
+  a.click();
+}
+
+// ── CSV IMPORT ────────────────────────────────────────────────
+function importCSV(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const lines = e.target.result.split('\n').filter(l => l.trim());
+    const hdr = lines[0].split(',');
+    const ci = k => hdr.findIndex(h => h.toLowerCase().includes(k));
+    const parseL = line => {
+      const res=[], rx=/("(?:[^"]|"")*"|[^,]*)/g; let m;
+      while((m=rx.exec(line))!==null){if(m.index===rx.lastIndex)rx.lastIndex++;res.push(m[1]);}
+      return res;
+    };
+    const gc=(cols,i) => i<0?'':(cols[i]||'').replace(/^"|"$/g,'').trim();
+    const ni=ci('name'),di=ci('birth'),mi=ci('mobile'),ei=ci('email'),
+          si=ci('spec'),gi=ci('degree'),ri=ci('resid'),wi=ci('work'),pi=ci('pos');
+
+    const ops = [];
+    for(let i=1;i<lines.length;i++){
+      const c = parseL(lines[i]);
+      if(!c.length||!gc(c,ni)) continue;
+      ops.push(fsAdd({name:gc(c,ni),dob:gc(c,di),mobile:gc(c,mi),email:gc(c,ei),
+        specialty:gc(c,si),pgDegree:gc(c,gi),residence:gc(c,ri),workplace:gc(c,wi),position:gc(c,pi)}));
+    }
+    try {
+      await Promise.all(ops);
+      showToast(`✓ Imported ${ops.length} records`);
+    } catch(err) { showToast('⚠️ Import error: ' + err.message); }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+</script>
+</body>
+</html>
